@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pond Arcade</title>
+  <style>
+    :root {
+      --bg: #0f1714;
+      --surface: #182620;
+      --accent: #4ade80;
+      --text: #ecfdf5;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid #263c32;
+    }
+    h1 { margin: 0; font-size: 1.25rem; color: var(--accent); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    input, select, button {
+      background: #0f1714;
+      color: var(--text);
+      border: 1px solid #2e4a3d;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+    }
+    button { cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    main { padding: 24px; max-width: 1100px; margin: 0 auto; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid #263c32;
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .tag { font-size: 0.75rem; color: var(--accent); text-transform: uppercase; }
+    #player {
+      display: none;
+      margin-bottom: 24px;
+      background: var(--surface);
+      border: 1px solid #263c32;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .player-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      border-bottom: 1px solid #263c32;
+    }
+    iframe {
+      width: 100%;
+      height: 520px;
+      border: 0;
+      background: #000;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Pond Arcade</h1>
+    <div class="controls">
+      <input id="search" type="search" placeholder="Search games..." />
+      <select id="category">
+        <option value="all">All categories</option>
+        <option value="arcade">Arcade</option>
+        <option value="puzzle">Puzzle</option>
+      </select>
+      <button id="cloakBtn" type="button">Rename Tab</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="player">
+      <div class="player-bar">
+        <strong id="nowPlaying"></strong>
+        <div>
+          <button id="fullscreenBtn" type="button">Fullscreen</button>
+          <button id="closeBtn" type="button">Close</button>
+        </div>
+      </div>
+      <iframe id="gameFrame" title="Game frame" allowfullscreen></iframe>
+    </section>
+
+    <section id="grid" class="grid"></section>
+  </main>
+
+  <script>
+    const GAMES = [
+      {
+        title: "Pond Hop (Built-in)",
+        category: "arcade",
+        description: "Dodge moving logs across the screen with arrow keys or WASD.",
+        srcdoc: `<!doctype html><html><body style="margin:0;background:#0b1310;display:grid;place-items:center;height:100vh;color:#4ade80;font-family:sans-serif">
+          <canvas id="c" width="480" height="320" style="border:2px solid #4ade80;background:#102019"></canvas>
+          <script>
+            const ctx = c.getContext("2d");
+            let px = 230, py = 280, score = 0;
+            const cars = [0,1,2,3].map(i => ({ x: i*120, y: 60 + i*52, w: 68, v: (i%2 ? -1 : 1) * (2 + i*0.6) }));
+            addEventListener("keydown", e => {
+              if (["ArrowUp","w"].includes(e.key)) py -= 26;
+              if (["ArrowDown","s"].includes(e.key)) py = Math.min(286, py + 26);
+              if (["ArrowLeft","a"].includes(e.key)) px = Math.max(0, px - 26);
+              if (["ArrowRight","d"].includes(e.key)) px = Math.min(456, px + 26);
+              if (py < 20) { score++; py = 280; }
+            });
+            (function loop() {
+              ctx.clearRect(0,0,480,320);
+              ctx.fillStyle = "#16a34a";
+              ctx.fillRect(0, 0, 480, 28);
+              ctx.fillStyle = "#f59e0b";
+              for (const b of cars) {
+                b.x += b.v;
+                if (b.x > 480) b.x = -b.w;
+                if (b.x < -b.w) b.x = 480;
+                ctx.fillRect(b.x, b.y, b.w, 24);
+                if (px < b.x + b.w && px + 22 > b.x && py < b.y + 24 && py + 22 > b.y) {
+                  score = 0; px = 230; py = 280;
+                }
+              }
+              ctx.fillStyle = "#4ade80";
+              ctx.fillRect(px, py, 22, 22);
+              ctx.fillStyle = "#ecfdf5";
+              ctx.fillText("Score: " + score, 12, 18);
+              requestAnimationFrame(loop);
+            })();
+          <\/script></body></html>`
+      },
+      {
+        title: "Number Slide (Built-in)",
+        category: "puzzle",
+        description: "Click tiles beside the empty slot to sort 1 through 8.",
+        srcdoc: `<!doctype html><html><body style="margin:0;background:#0b1310;display:grid;place-items:center;height:100vh;font-family:sans-serif">
+          <div id="b" style="display:grid;grid-template-columns:repeat(3,84px);gap:8px"></div>
+          <script>
+            let t = [1,2,3,4,5,6,7,0,8];
+            function draw() {
+              b.innerHTML = "";
+              t.forEach((v, i) => {
+                const el = document.createElement("button");
+                el.textContent = v || "";
+                el.style.cssText = "height:84px;font-size:24px;border-radius:10px;border:0;cursor:pointer;background:" + (v ? "#1e352b;color:#ecfdf5" : "#102019");
+                el.onclick = () => {
+                  const z = t.indexOf(0);
+                  const adj = Math.abs((i%3)-(z%3)) + Math.abs(Math.floor(i/3)-Math.floor(z/3)) === 1;
+                  if (adj) { [t[i], t[z]] = [t[z], t[i]]; draw(); }
+                };
+                b.appendChild(el);
+              });
+            }
+            draw();
+          <\/script></body></html>`
+      }
+      // To add your own hosted HTML5 game, push:
+      // { title: "My Game", category: "arcade", description: "...", url: "./games/my-game/index.html" }
+    ];
+
+    const grid = document.getElementById("grid");
+    const search = document.getElementById("search");
+    const category = document.getElementById("category");
+    const player = document.getElementById("player");
+    const frame = document.getElementById("gameFrame");
+    const nowPlaying = document.getElementById("nowPlaying");
+
+    function render() {
+      const q = search.value.trim().toLowerCase();
+      const cat = category.value;
+      grid.innerHTML = "";
+      GAMES.filter(g => (cat === "all" || g.category === cat) && g.title.toLowerCase().includes(q))
+        .forEach(g => {
+          const card = document.createElement("article");
+          card.className = "card";
+          card.innerHTML = `<div><div class="tag">${g.category}</div><h3>${g.title}</h3><p>${g.description}</p></div>`;
+          const btn = document.createElement("button");
+          btn.textContent = "Play";
+          btn.onclick = () => {
+            nowPlaying.textContent = g.title;
+            if (g.url) { frame.removeAttribute("srcdoc"); frame.src = g.url; }
+            else { frame.removeAttribute("src"); frame.srcdoc = g.srcdoc; }
+            player.style.display = "block";
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          };
+          card.appendChild(btn);
+          grid.appendChild(card);
+        });
+    }
+
+    search.addEventListener("input", render);
+    category.addEventListener("change", render);
+    document.getElementById("closeBtn").onclick = () => {
+      player.style.display = "none";
+      frame.removeAttribute("srcdoc");
+      frame.removeAttribute("src");
+    };
+    document.getElementById("fullscreenBtn").onclick = () => frame.requestFullscreen?.();
+    document.getElementById("cloakBtn").onclick = () => {
+      document.title = document.title === "Pond Arcade" ? "Study Notes" : "Pond Arcade";
+    };
+    render();
+  </script>
+</body>
+</html>
